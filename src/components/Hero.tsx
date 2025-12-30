@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Sparkles, Zap } from "lucide-react";
 import { CodePreview } from "./CodePreview";
@@ -44,10 +45,12 @@ export const Hero = () => {
 
             {/* CTAs */}
             <div className="flex flex-wrap gap-4 opacity-0 animate-fade-in" style={{ animationDelay: '0.3s' }}>
-              <Button variant="hero" size="xl">
-                Start Building Free
-                <ArrowRight className="w-5 h-5" />
-              </Button>
+              <Link to="/editor">
+                <Button variant="hero" size="xl">
+                  Start Building Free
+                  <ArrowRight className="w-5 h-5" />
+                </Button>
+              </Link>
               <Button variant="glass" size="xl">
                 Watch Demo
               </Button>

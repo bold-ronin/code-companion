@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Code2, Menu, X } from "lucide-react";
 import { useState } from "react";
@@ -42,7 +43,9 @@ export const Navbar = () => {
           {/* Desktop CTA */}
           <div className="hidden md:flex items-center gap-4">
             <Button variant="ghost">Sign In</Button>
-            <Button variant="default">Get Started</Button>
+            <Link to="/editor">
+              <Button variant="default">Get Started</Button>
+            </Link>
           </div>
 
           {/* Mobile menu button */}
@@ -69,7 +72,9 @@ export const Navbar = () => {
             ))}
             <div className="flex flex-col gap-2 pt-4 border-t border-border">
               <Button variant="ghost" className="justify-start">Sign In</Button>
-              <Button variant="default">Get Started</Button>
+              <Link to="/editor">
+                <Button variant="default" className="w-full">Get Started</Button>
+              </Link>
             </div>
           </div>
         )}
