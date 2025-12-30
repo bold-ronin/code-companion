@@ -89,7 +89,15 @@ const Auth = () => {
     setIsLoading(false);
 
     if (error) {
-      toast({ title: "Failed to resend", description: error.message, variant: "destructive" });
+      // Check for rate limit error and extract remaining seconds
+      const rateLimitMatch = error.message.match(/after (\d+) seconds/);
+      if (rateLimitMatch) {
+        const remainingSeconds = parseInt(rateLimitMatch[1], 10);
+        setResendCooldown(remainingSeconds);
+        toast({ title: "Please wait", description: `You can resend in ${remainingSeconds} seconds.`, variant: "destructive" });
+      } else {
+        toast({ title: "Failed to resend", description: error.message, variant: "destructive" });
+      }
     } else {
       startCooldown();
       toast({ title: "Code resent!", description: "Check your email for the new code." });
