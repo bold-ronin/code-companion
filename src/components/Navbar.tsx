@@ -42,7 +42,9 @@ export const Navbar = () => {
 
           {/* Desktop CTA */}
           <div className="hidden md:flex items-center gap-4">
-            <Button variant="ghost">Sign In</Button>
+            <Link to="/auth">
+              <Button variant="ghost">Sign In</Button>
+            </Link>
             <Link to="/editor">
               <Button variant="default">Get Started</Button>
             </Link>
@@ -71,7 +73,9 @@ export const Navbar = () => {
               </a>
             ))}
             <div className="flex flex-col gap-2 pt-4 border-t border-border">
-              <Button variant="ghost" className="justify-start">Sign In</Button>
+              <Link to="/auth">
+                <Button variant="ghost" className="justify-start w-full">Sign In</Button>
+              </Link>
               <Link to="/editor">
                 <Button variant="default" className="w-full">Get Started</Button>
               </Link>
