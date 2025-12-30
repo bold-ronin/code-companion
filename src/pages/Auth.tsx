@@ -7,79 +7,79 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { Code2, ArrowLeft, Loader2 } from "lucide-react";
+import { Code2, ArrowLeft, Loader2, Mail } from "lucide-react";
 
-const loginSchema = z.object({
+const emailSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
-const signupSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  displayName: z.string().min(2, "Display name must be at least 2 characters").max(50),
-});
-
-type LoginFormData = z.infer<typeof loginSchema>;
-type SignupFormData = z.infer<typeof signupSchema>;
+type EmailFormData = z.infer<typeof emailSchema>;
 
 const Auth = () => {
-  const [isLogin, setIsLogin] = useState(true);
+  const [step, setStep] = useState<"email" | "otp">("email");
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const { signIn, signUp } = useAuth();
+  const { sendOtp, verifyOtp } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  const loginForm = useForm<LoginFormData>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
+  const emailForm = useForm<EmailFormData>({
+    resolver: zodResolver(emailSchema),
+    defaultValues: { email: "" },
   });
 
-  const signupForm = useForm<SignupFormData>({
-    resolver: zodResolver(signupSchema),
-    defaultValues: { email: "", password: "", displayName: "" },
-  });
-
-  const handleLogin = async (data: LoginFormData) => {
+  const handleSendOtp = async (data: EmailFormData) => {
     setIsLoading(true);
-    const { error } = await signIn(data.email, data.password);
+    const { error } = await sendOtp(data.email);
     setIsLoading(false);
 
     if (error) {
-      let message = error.message;
-      if (message.includes("Invalid login credentials")) {
-        message = "Invalid email or password. Please try again.";
-      }
-      toast({ title: "Login failed", description: message, variant: "destructive" });
+      toast({ title: "Failed to send code", description: error.message, variant: "destructive" });
     } else {
-      toast({ title: "Welcome back!" });
+      setEmail(data.email);
+      setStep("otp");
+      toast({ title: "Code sent!", description: "Check your email for the 6-digit code." });
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (otp.length !== 6) {
+      toast({ title: "Invalid code", description: "Please enter the complete 6-digit code.", variant: "destructive" });
+      return;
+    }
+
+    setIsLoading(true);
+    const { error } = await verifyOtp(email, otp);
+    setIsLoading(false);
+
+    if (error) {
+      toast({ title: "Verification failed", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Welcome!" });
       navigate("/editor");
     }
   };
 
-  const handleSignup = async (data: SignupFormData) => {
+  const handleResend = async () => {
     setIsLoading(true);
-    const { error } = await signUp(data.email, data.password, data.displayName);
+    const { error } = await sendOtp(email);
     setIsLoading(false);
 
     if (error) {
-      let message = error.message;
-      if (message.includes("already registered")) {
-        message = "This email is already registered. Please sign in instead.";
-      }
-      toast({ title: "Signup failed", description: message, variant: "destructive" });
+      toast({ title: "Failed to resend", description: error.message, variant: "destructive" });
     } else {
-      toast({ title: "Account created!", description: "Welcome to NovaAI!" });
-      navigate("/editor");
+      toast({ title: "Code resent!", description: "Check your email for the new code." });
     }
   };
 
   return (
     <>
       <Helmet>
-        <title>{isLogin ? "Sign In" : "Sign Up"} - NovaAI</title>
+        <title>Sign In - NovaAI</title>
         <meta name="description" content="Sign in to NovaAI to save and access your generated code." />
       </Helmet>
 
@@ -90,11 +90,21 @@ const Auth = () => {
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent/10 rounded-full blur-[128px]" />
 
         <div className="relative z-10 w-full max-w-md px-4">
-          {/* Back to home */}
-          <Link to="/" className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-8 transition-colors">
-            <ArrowLeft className="w-4 h-4" />
-            Back to home
-          </Link>
+          {/* Back link */}
+          {step === "email" ? (
+            <Link to="/" className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-8 transition-colors">
+              <ArrowLeft className="w-4 h-4" />
+              Back to home
+            </Link>
+          ) : (
+            <button
+              onClick={() => { setStep("email"); setOtp(""); }}
+              className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-8 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Change email
+            </button>
+          )}
 
           {/* Card */}
           <div className="glass-card rounded-2xl p-8 gradient-border">
@@ -106,113 +116,77 @@ const Auth = () => {
               <span className="font-bold text-2xl">NovaAI</span>
             </div>
 
-            {/* Title */}
-            <h1 className="text-2xl font-bold text-center mb-2">
-              {isLogin ? "Welcome back" : "Create an account"}
-            </h1>
-            <p className="text-muted-foreground text-center mb-8">
-              {isLogin ? "Sign in to access your saved code" : "Start generating code with AI"}
-            </p>
+            {step === "email" ? (
+              <>
+                {/* Email Step */}
+                <h1 className="text-2xl font-bold text-center mb-2">Welcome</h1>
+                <p className="text-muted-foreground text-center mb-8">
+                  Enter your email to receive a sign-in code
+                </p>
 
-            {/* Form */}
-            {isLogin ? (
-              <Form {...loginForm}>
-                <form onSubmit={loginForm.handleSubmit(handleLogin)} className="space-y-4">
-                  <FormField
-                    control={loginForm.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                          <Input placeholder="you@example.com" type="email" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={loginForm.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Password</FormLabel>
-                        <FormControl>
-                          <Input placeholder="••••••••" type="password" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                    Sign In
-                  </Button>
-                </form>
-              </Form>
+                <Form {...emailForm}>
+                  <form onSubmit={emailForm.handleSubmit(handleSendOtp)} className="space-y-4">
+                    <FormField
+                      control={emailForm.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email</FormLabel>
+                          <FormControl>
+                            <Input placeholder="you@example.com" type="email" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="submit" className="w-full" disabled={isLoading}>
+                      {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Mail className="w-4 h-4 mr-2" />}
+                      Send Code
+                    </Button>
+                  </form>
+                </Form>
+              </>
             ) : (
-              <Form {...signupForm}>
-                <form onSubmit={signupForm.handleSubmit(handleSignup)} className="space-y-4">
-                  <FormField
-                    control={signupForm.control}
-                    name="displayName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Display Name</FormLabel>
-                        <FormControl>
-                          <Input placeholder="John Doe" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={signupForm.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                          <Input placeholder="you@example.com" type="email" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={signupForm.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Password</FormLabel>
-                        <FormControl>
-                          <Input placeholder="••••••••" type="password" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                    Create Account
-                  </Button>
-                </form>
-              </Form>
-            )}
+              <>
+                {/* OTP Step */}
+                <h1 className="text-2xl font-bold text-center mb-2">Enter Code</h1>
+                <p className="text-muted-foreground text-center mb-2">
+                  We sent a 6-digit code to
+                </p>
+                <p className="text-foreground text-center font-medium mb-8">{email}</p>
 
-            {/* Toggle */}
-            <div className="mt-6 text-center text-sm">
-              <span className="text-muted-foreground">
-                {isLogin ? "Don't have an account? " : "Already have an account? "}
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsLogin(!isLogin)}
-                className="text-primary hover:underline font-medium"
-              >
-                {isLogin ? "Sign up" : "Sign in"}
-              </button>
-            </div>
+                <div className="flex flex-col items-center gap-6">
+                  <InputOTP
+                    maxLength={6}
+                    value={otp}
+                    onChange={setOtp}
+                  >
+                    <InputOTPGroup>
+                      <InputOTPSlot index={0} />
+                      <InputOTPSlot index={1} />
+                      <InputOTPSlot index={2} />
+                      <InputOTPSlot index={3} />
+                      <InputOTPSlot index={4} />
+                      <InputOTPSlot index={5} />
+                    </InputOTPGroup>
+                  </InputOTP>
+
+                  <Button onClick={handleVerifyOtp} className="w-full" disabled={isLoading || otp.length !== 6}>
+                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                    Verify & Sign In
+                  </Button>
+
+                  <button
+                    type="button"
+                    onClick={handleResend}
+                    disabled={isLoading}
+                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Didn't receive a code? <span className="text-primary">Resend</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
