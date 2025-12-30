@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet";
 import { z } from "zod";
@@ -23,9 +23,22 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const { sendOtp, verifyOtp } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+
+  // Countdown timer for resend
+  useEffect(() => {
+    if (resendCooldown > 0) {
+      const timer = setTimeout(() => setResendCooldown(resendCooldown - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resendCooldown]);
+
+  const startCooldown = useCallback(() => {
+    setResendCooldown(60);
+  }, []);
 
   const emailForm = useForm<EmailFormData>({
     resolver: zodResolver(emailSchema),
@@ -42,6 +55,7 @@ const Auth = () => {
     } else {
       setEmail(data.email);
       setStep("verify");
+      startCooldown();
       toast({ 
         title: "Check your email!", 
         description: "We sent you a magic link and a 6-digit code." 
@@ -68,6 +82,8 @@ const Auth = () => {
   };
 
   const handleResend = async () => {
+    if (resendCooldown > 0) return;
+    
     setIsLoading(true);
     const { error } = await sendOtp(email);
     setIsLoading(false);
@@ -75,6 +91,7 @@ const Auth = () => {
     if (error) {
       toast({ title: "Failed to resend", description: error.message, variant: "destructive" });
     } else {
+      startCooldown();
       toast({ title: "Code resent!", description: "Check your email for the new code." });
     }
   };
@@ -311,15 +328,21 @@ const Auth = () => {
 
                   {/* Resend */}
                   <div className="mt-6 text-center">
-                    <button
-                      type="button"
-                      onClick={handleResend}
-                      disabled={isLoading}
-                      className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      Didn't receive anything?{" "}
-                      <span className="text-primary font-medium hover:underline">Resend</span>
-                    </button>
+                    {resendCooldown > 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        Resend code in <span className="font-mono font-medium text-foreground">{resendCooldown}s</span>
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleResend}
+                        disabled={isLoading}
+                        className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        Didn't receive anything?{" "}
+                        <span className="text-primary font-medium hover:underline">Resend</span>
+                      </button>
+                    )}
                   </div>
                 </>
               )}
