@@ -10,21 +10,27 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { Code2, ArrowLeft, Loader2, Mail, Sparkles, Shield, Zap } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Code2, ArrowLeft, Loader2, Mail, Sparkles, Shield, Zap, User } from "lucide-react";
 
 const emailSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
 });
 
+const nameSchema = z.object({
+  fullName: z.string().min(2, "Name must be at least 2 characters").max(100, "Name is too long"),
+});
+
 type EmailFormData = z.infer<typeof emailSchema>;
+type NameFormData = z.infer<typeof nameSchema>;
 
 const Auth = () => {
-  const [step, setStep] = useState<"email" | "verify">("email");
+  const [step, setStep] = useState<"email" | "verify" | "profile">("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
-  const { sendOtp, verifyOtp } = useAuth();
+  const { sendOtp, verifyOtp, user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -43,6 +49,11 @@ const Auth = () => {
   const emailForm = useForm<EmailFormData>({
     resolver: zodResolver(emailSchema),
     defaultValues: { email: "" },
+  });
+
+  const nameForm = useForm<NameFormData>({
+    resolver: zodResolver(nameSchema),
+    defaultValues: { fullName: "" },
   });
 
   const handleSendOtp = async (data: EmailFormData) => {
@@ -71,10 +82,44 @@ const Auth = () => {
 
     setIsLoading(true);
     const { error } = await verifyOtp(email, otp);
+    
+    if (error) {
+      setIsLoading(false);
+      toast({ title: "Verification failed", description: error.message, variant: "destructive" });
+      return;
+    }
+
+    // Check if user has a profile with display_name set
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("email", email)
+      .maybeSingle();
+
+    setIsLoading(false);
+
+    // If no display_name or it's just the email prefix, show profile setup
+    const emailPrefix = email.split("@")[0];
+    if (!profile?.display_name || profile.display_name === emailPrefix) {
+      setStep("profile");
+    } else {
+      toast({ title: "Welcome back!" });
+      navigate("/editor");
+    }
+  };
+
+  const handleSaveName = async (data: NameFormData) => {
+    if (!user) return;
+
+    setIsLoading(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ display_name: data.fullName.trim() })
+      .eq("user_id", user.id);
     setIsLoading(false);
 
     if (error) {
-      toast({ title: "Verification failed", description: error.message, variant: "destructive" });
+      toast({ title: "Failed to save name", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Welcome to NovaAI!" });
       navigate("/editor");
@@ -186,12 +231,13 @@ const Auth = () => {
             </div>
 
             {/* Back link */}
-            {step === "email" ? (
+            {step === "email" && (
               <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-8 transition-colors group">
                 <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
                 Back to home
               </Link>
-            ) : (
+            )}
+            {step === "verify" && (
               <button
                 onClick={() => { setStep("email"); setOtp(""); }}
                 className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-8 transition-colors group"
@@ -200,10 +246,13 @@ const Auth = () => {
                 Use different email
               </button>
             )}
+            {step === "profile" && (
+              <div className="mb-8" /> 
+            )}
 
             {/* Card */}
             <div className="bg-card/50 backdrop-blur-xl border border-border/50 rounded-3xl p-8 shadow-2xl shadow-background/50">
-              {step === "email" ? (
+              {step === "email" && (
                 <>
                   <div className="text-center mb-8">
                     <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center mx-auto mb-4">
@@ -256,7 +305,9 @@ const Auth = () => {
                     By continuing, you agree to our Terms of Service and Privacy Policy
                   </p>
                 </>
-              ) : (
+              )}
+
+              {step === "verify" && (
                 <>
                   <div className="text-center mb-8">
                     <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-green-500/20 to-emerald-500/20 flex items-center justify-center mx-auto mb-4">
@@ -352,6 +403,57 @@ const Auth = () => {
                       </button>
                     )}
                   </div>
+                </>
+              )}
+
+              {step === "profile" && (
+                <>
+                  <div className="text-center mb-8">
+                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center mx-auto mb-4">
+                      <User className="w-7 h-7 text-primary" />
+                    </div>
+                    <h2 className="text-2xl font-bold mb-2">Complete your profile</h2>
+                    <p className="text-muted-foreground">
+                      What should we call you?
+                    </p>
+                  </div>
+
+                  <Form {...nameForm}>
+                    <form onSubmit={nameForm.handleSubmit(handleSaveName)} className="space-y-5">
+                      <FormField
+                        control={nameForm.control}
+                        name="fullName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-sm font-medium">Full name</FormLabel>
+                            <FormControl>
+                              <Input 
+                                placeholder="John Doe" 
+                                type="text" 
+                                className="h-12 bg-background/50 border-border/50 rounded-xl focus:ring-2 focus:ring-primary/20 transition-all"
+                                {...field} 
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button 
+                        type="submit" 
+                        className="w-full h-12 rounded-xl text-base font-medium bg-gradient-to-r from-primary to-accent hover:opacity-90 transition-opacity" 
+                        disabled={isLoading}
+                      >
+                        {isLoading ? (
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : (
+                          <>
+                            Get Started
+                            <ArrowLeft className="w-4 h-4 ml-2 rotate-180" />
+                          </>
+                        )}
+                      </Button>
+                    </form>
+                  </Form>
                 </>
               )}
             </div>
