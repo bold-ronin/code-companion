@@ -104,7 +104,7 @@ const Auth = () => {
       setStep("profile");
     } else {
       toast({ title: "Welcome back!" });
-      navigate("/editor");
+      navigate("/dashboard");
     }
   };
 
@@ -122,7 +122,7 @@ const Auth = () => {
       toast({ title: "Failed to save name", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Welcome to NovaAI!" });
-      navigate("/editor");
+      navigate("/dashboard");
     }
   };
 

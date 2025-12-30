@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Helmet } from "react-helmet";
-import { EditorHeader } from "@/components/editor/EditorHeader";
 import { PromptInput } from "@/components/editor/PromptInput";
 import { CodeOutput } from "@/components/editor/CodeOutput";
 import { SavedCodePanel } from "@/components/editor/SavedCodePanel";
@@ -9,6 +8,9 @@ import { useCodeGeneration } from "@/hooks/useCodeGeneration";
 import { useAuth } from "@/contexts/AuthContext";
 import { savedCodeService, SavedCode } from "@/services/savedCodeService";
 import { useToast } from "@/hooks/use-toast";
+import { DashboardLayout } from "@/layouts/DashboardLayout";
+import { Button } from "@/components/ui/button";
+import { Save, FolderOpen } from "lucide-react";
 
 const Editor = () => {
   const { isLoading, generatedCode, generateCode, cancelGeneration, clearCode } = useCodeGeneration();
@@ -53,18 +55,27 @@ const Editor = () => {
   };
 
   return (
-    <>
+    <DashboardLayout>
       <Helmet>
         <title>NovaAI Code Editor - Generate Code with AI</title>
         <meta name="description" content="Generate production-ready code instantly with NovaAI. Describe what you need and let AI write the code for you." />
       </Helmet>
 
-      <div className="h-screen flex flex-col bg-background">
-        <EditorHeader 
-          onSave={() => setShowSaveDialog(true)}
-          onLoadSaved={() => setShowSavedPanel(true)}
-          canSave={!!generatedCode && !!user}
-        />
+      <div className="h-full flex flex-col">
+        {/* Editor toolbar */}
+        <div className="h-12 border-b border-border px-4 flex items-center justify-between shrink-0">
+          <h1 className="font-semibold">Code Editor</h1>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setShowSavedPanel(true)}>
+              <FolderOpen className="w-4 h-4 mr-2" />
+              My Code
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setShowSaveDialog(true)} disabled={!generatedCode}>
+              <Save className="w-4 h-4 mr-2" />
+              Save
+            </Button>
+          </div>
+        </div>
 
         <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
           {/* Left Panel - Code Output */}
@@ -86,13 +97,7 @@ const Editor = () => {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4">
-              {!user && (
-                <div className="text-center p-4 glass-card rounded-lg mb-4">
-                  <p className="text-sm text-muted-foreground">
-                    <a href="/auth" className="text-primary hover:underline">Sign in</a> to save your generated code
-                  </p>
-                </div>
-              )}
+              {/* Prompt area - empty for now */}
             </div>
 
             <div className="p-4 border-t border-border">
@@ -118,7 +123,7 @@ const Editor = () => {
         onSave={handleSave}
         defaultTitle={currentPrompt.slice(0, 50)}
       />
-    </>
+    </DashboardLayout>
   );
 };
 
