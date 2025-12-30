@@ -1,13 +1,33 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { Navbar } from "@/components/Navbar";
+import { Hero } from "@/components/Hero";
+import { Features } from "@/components/Features";
+import { HowItWorks } from "@/components/HowItWorks";
+import { CTA } from "@/components/CTA";
+import { Footer } from "@/components/Footer";
+import { Helmet } from "react-helmet";
 
 const Index = () => {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
+    <>
+      <Helmet>
+        <title>NovaAI - The Best AI Code Assistant for Web, Apps & Software</title>
+        <meta 
+          name="description" 
+          content="Build production-ready web apps, mobile apps, and software in seconds with NovaAI. The most powerful AI code assistant for developers." 
+        />
+      </Helmet>
+      
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <main>
+          <Hero />
+          <Features />
+          <HowItWorks />
+          <CTA />
+        </main>
+        <Footer />
       </div>
-    </div>
+    </>
   );
 };
 
