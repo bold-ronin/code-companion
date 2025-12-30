@@ -37,7 +37,7 @@ const Auth = () => {
   }, [resendCooldown]);
 
   const startCooldown = useCallback(() => {
-    setResendCooldown(30);
+    setResendCooldown(60);
   }, []);
 
   const emailForm = useForm<EmailFormData>({
