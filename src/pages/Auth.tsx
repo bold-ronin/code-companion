@@ -109,13 +109,21 @@ const Auth = () => {
   };
 
   const handleSaveName = async (data: NameFormData) => {
-    if (!user) return;
-
     setIsLoading(true);
+    
+    // Get current user from session since user state might not be updated yet
+    const { data: { user: currentUser } } = await supabase.auth.getUser();
+    
+    if (!currentUser) {
+      setIsLoading(false);
+      toast({ title: "Error", description: "Not authenticated. Please try again.", variant: "destructive" });
+      return;
+    }
+
     const { error } = await supabase
       .from("profiles")
       .update({ display_name: data.fullName.trim() })
-      .eq("user_id", user.id);
+      .eq("user_id", currentUser.id);
     setIsLoading(false);
 
     if (error) {
