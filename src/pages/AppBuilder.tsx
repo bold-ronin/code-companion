@@ -4,19 +4,26 @@ import { DashboardLayout } from "@/layouts/DashboardLayout";
 import { SandpackPreview } from "@/components/editor/SandpackPreview";
 import { ChatTimeline } from "@/components/editor/ChatTimeline";
 import { FileExplorer } from "@/components/editor/FileExplorer";
+import { MonacoEditor } from "@/components/editor/MonacoEditor";
 import { PromptInput } from "@/components/editor/PromptInput";
+import { TemplateSelector } from "@/components/editor/TemplateSelector";
 import { useAppBuilder } from "@/hooks/useAppBuilder";
+import { exportProjectAsZip } from "@/utils/exportProject";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/hooks/use-toast";
 import { 
   FolderTree, 
   MessageSquare, 
   Rocket,
   Trash2,
   PanelLeftClose,
-  PanelLeft
+  PanelLeft,
+  Download,
+  LayoutTemplate,
+  Code,
+  Eye
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 const AppBuilder = () => {
   const {
@@ -29,13 +36,46 @@ const AppBuilder = () => {
     applyChanges,
     cancelGeneration,
     setActiveFile,
+    updateFile,
     clearProject,
   } = useAppBuilder();
 
+  const { toast } = useToast();
   const [leftPanel, setLeftPanel] = useState<"files" | "chat">("chat");
   const [showLeftPanel, setShowLeftPanel] = useState(true);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [rightView, setRightView] = useState<"preview" | "code">("preview");
 
   const handleGenerate = (prompt: string) => {
+    generateApp(prompt);
+  };
+
+  const handleExport = async () => {
+    if (Object.keys(files).length === 0) {
+      toast({
+        title: "No files to export",
+        description: "Generate an app first before exporting",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      await exportProjectAsZip(files, { projectName: "my-app" });
+      toast({
+        title: "Project exported!",
+        description: "Your app has been downloaded as a zip file",
+      });
+    } catch (error) {
+      toast({
+        title: "Export failed",
+        description: error instanceof Error ? error.message : "Unknown error",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleTemplateSelect = (prompt: string) => {
     generateApp(prompt);
   };
 
@@ -70,9 +110,43 @@ const AppBuilder = () => {
           </div>
           
           <div className="flex items-center gap-2">
+            {/* View Toggle */}
+            <Tabs value={rightView} onValueChange={(v) => setRightView(v as typeof rightView)}>
+              <TabsList className="h-8">
+                <TabsTrigger value="preview" className="h-6 px-3 text-xs gap-1">
+                  <Eye className="w-3 h-3" />
+                  Preview
+                </TabsTrigger>
+                <TabsTrigger value="code" className="h-6 px-3 text-xs gap-1">
+                  <Code className="w-3 h-3" />
+                  Code
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+
             <span className="text-xs text-muted-foreground">
               {Object.keys(files).length} file(s)
             </span>
+            
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => setShowTemplates(true)}
+            >
+              <LayoutTemplate className="w-4 h-4 mr-2" />
+              Templates
+            </Button>
+            
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={handleExport}
+              disabled={Object.keys(files).length === 0}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Export
+            </Button>
+            
             <Button 
               variant="ghost" 
               size="sm" 
@@ -133,15 +207,31 @@ const AppBuilder = () => {
             </div>
           )}
 
-          {/* Preview Panel */}
+          {/* Right Panel - Preview or Code */}
           <div className="flex-1 overflow-hidden">
-            <SandpackPreview
-              files={files}
-              isLoading={isGenerating}
-            />
+            {rightView === "preview" ? (
+              <SandpackPreview
+                files={files}
+                isLoading={isGenerating}
+              />
+            ) : (
+              <MonacoEditor
+                files={files}
+                activeFile={activeFile}
+                onFileChange={updateFile}
+              />
+            )}
           </div>
         </div>
       </div>
+
+      {/* Template Selector Modal */}
+      {showTemplates && (
+        <TemplateSelector
+          onSelectTemplate={handleTemplateSelect}
+          onClose={() => setShowTemplates(false)}
+        />
+      )}
     </DashboardLayout>
   );
 };
