@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Helmet } from "react-helmet";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
 import { SandpackPreview } from "@/components/editor/SandpackPreview";
@@ -7,7 +7,11 @@ import { FileExplorer } from "@/components/editor/FileExplorer";
 import { MonacoEditor } from "@/components/editor/MonacoEditor";
 import { PromptInput } from "@/components/editor/PromptInput";
 import { TemplateSelector } from "@/components/editor/TemplateSelector";
+import { VersionHistoryPanel } from "@/components/editor/VersionHistoryPanel";
+import { RefactoringSuggestions } from "@/components/editor/RefactoringSuggestions";
 import { useAppBuilder } from "@/hooks/useAppBuilder";
+import { useVersionHistory } from "@/hooks/useVersionHistory";
+import { useRefactoring } from "@/hooks/useRefactoring";
 import { exportProjectAsZip } from "@/utils/exportProject";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,7 +26,9 @@ import {
   Download,
   LayoutTemplate,
   Code,
-  Eye
+  Eye,
+  History,
+  Sparkles
 } from "lucide-react";
 
 const AppBuilder = () => {
@@ -40,11 +46,41 @@ const AppBuilder = () => {
     clearProject,
   } = useAppBuilder();
 
+  const {
+    versions,
+    currentVersionIndex,
+    canGoBack,
+    canGoForward,
+    saveVersion,
+    restoreVersion,
+    goBack,
+    goForward,
+  } = useVersionHistory();
+
+  const {
+    suggestions,
+    isAnalyzing,
+    analyzeCode,
+    applySuggestion,
+  } = useRefactoring();
+
   const { toast } = useToast();
   const [leftPanel, setLeftPanel] = useState<"files" | "chat">("chat");
   const [showLeftPanel, setShowLeftPanel] = useState(true);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showRefactoring, setShowRefactoring] = useState(false);
   const [rightView, setRightView] = useState<"preview" | "code">("preview");
+
+  // Save version when files change after generation
+  useEffect(() => {
+    if (!isGenerating && Object.keys(files).length > 0) {
+      const lastMessage = messages[messages.length - 1];
+      if (lastMessage?.role === "assistant" && lastMessage.status === "complete") {
+        saveVersion(files, lastMessage.content.slice(0, 50) + "...");
+      }
+    }
+  }, [isGenerating, files, messages, saveVersion]);
 
   const handleGenerate = (prompt: string) => {
     generateApp(prompt);
@@ -77,6 +113,34 @@ const AppBuilder = () => {
 
   const handleTemplateSelect = (prompt: string) => {
     generateApp(prompt);
+  };
+
+  const handleRestoreVersion = (versionId: string) => {
+    const restoredFiles = restoreVersion(versionId);
+    if (restoredFiles) {
+      applyChanges(restoredFiles);
+      toast({ title: "Version restored" });
+    }
+  };
+
+  const handleGoBack = () => {
+    const restoredFiles = goBack();
+    if (restoredFiles) {
+      applyChanges(restoredFiles);
+      toast({ title: "Reverted to previous version" });
+    }
+  };
+
+  const handleGoForward = () => {
+    const restoredFiles = goForward();
+    if (restoredFiles) {
+      applyChanges(restoredFiles);
+      toast({ title: "Restored next version" });
+    }
+  };
+
+  const handleApplySuggestion = (suggestion: any) => {
+    applySuggestion(suggestion, files, updateFile);
   };
 
   return (
@@ -128,6 +192,26 @@ const AppBuilder = () => {
               {Object.keys(files).length} file(s)
             </span>
             
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => setShowRefactoring(true)}
+              disabled={Object.keys(files).length === 0}
+            >
+              <Sparkles className="w-4 h-4 mr-2" />
+              Refactor
+            </Button>
+
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => setShowHistory(true)}
+              disabled={versions.length === 0}
+            >
+              <History className="w-4 h-4 mr-2" />
+              History
+            </Button>
+
             <Button 
               variant="ghost" 
               size="sm" 
@@ -232,6 +316,29 @@ const AppBuilder = () => {
           onClose={() => setShowTemplates(false)}
         />
       )}
+
+      {/* Version History Modal */}
+      <VersionHistoryPanel
+        isOpen={showHistory}
+        onClose={() => setShowHistory(false)}
+        versions={versions}
+        currentVersionIndex={currentVersionIndex}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+        onRestore={handleRestoreVersion}
+        onGoBack={handleGoBack}
+        onGoForward={handleGoForward}
+      />
+
+      {/* Refactoring Suggestions Modal */}
+      <RefactoringSuggestions
+        isOpen={showRefactoring}
+        onClose={() => setShowRefactoring(false)}
+        suggestions={suggestions}
+        isAnalyzing={isAnalyzing}
+        onApplySuggestion={handleApplySuggestion}
+        onAnalyze={() => analyzeCode(files)}
+      />
     </DashboardLayout>
   );
 };
