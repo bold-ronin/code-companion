@@ -8,10 +8,10 @@ const corsHeaders = {
 
 // Free models from OpenRouter
 const MODELS = {
-  "qwen-coder": "qwen/qwen-2.5-coder-32b-instruct:free",
-  "deepseek-r1": "deepseek/deepseek-r1:free",
-  "gemini-flash": "google/gemini-flash-1.5-exp",
-  "llama": "meta-llama/llama-3.3-70b-instruct:free",
+  "qwen-coder": "qwen/qwen3-32b:free",
+  "deepseek-r1": "deepseek/deepseek-r1-0528:free",
+  "gemini-flash": "google/gemini-2.0-flash-exp:free",
+  "llama": "meta-llama/llama-4-maverick:free",
 };
 
 serve(async (req) => {
