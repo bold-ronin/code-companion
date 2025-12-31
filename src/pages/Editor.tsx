@@ -56,7 +56,7 @@ const Editor = () => {
   };
 
   return (
-    <DashboardLayout>
+    <DashboardLayout mainScrollable={false}>
       <Helmet>
         <title>NovaAI Code Editor - Generate Code with AI</title>
         <meta name="description" content="Generate production-ready code instantly with NovaAI. Describe what you need and let AI write the code for you." />

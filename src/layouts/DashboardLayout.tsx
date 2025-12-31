@@ -8,9 +8,14 @@ import { Loader2 } from "lucide-react";
 
 interface DashboardLayoutProps {
   children: ReactNode;
+  /**
+   * When true (default), the central <main> is the scroll container.
+   * Set to false for pages that manage their own internal scrolling (e.g. the Editor).
+   */
+  mainScrollable?: boolean;
 }
 
-export function DashboardLayout({ children }: DashboardLayoutProps) {
+export function DashboardLayout({ children, mainScrollable = true }: DashboardLayoutProps) {
   const { user, isLoading } = useAuth();
   const navigate = useNavigate();
 
@@ -34,11 +39,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   return (
     <SidebarProvider>
-      <div className="min-h-screen flex w-full bg-background">
+      <div className="h-screen flex w-full bg-background overflow-hidden">
         <DashboardSidebar />
-        <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
+        <div className="flex-1 flex flex-col h-screen overflow-hidden">
           <DashboardHeader />
-          <main className="flex-1 overflow-auto">
+          <main className={`flex-1 ${mainScrollable ? "overflow-auto" : "overflow-hidden"}`}>
             {children}
           </main>
         </div>
