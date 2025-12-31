@@ -7,6 +7,7 @@ interface PromptInputProps {
   onSubmit: (prompt: string) => void;
   isLoading: boolean;
   onCancel: () => void;
+  placeholder?: string;
 }
 
 const promptSuggestions = [
@@ -16,7 +17,7 @@ const promptSuggestions = [
   "Create an animated card component with hover effects",
 ];
 
-export const PromptInput = ({ onSubmit, isLoading, onCancel }: PromptInputProps) => {
+export const PromptInput = ({ onSubmit, isLoading, onCancel, placeholder }: PromptInputProps) => {
   const [prompt, setPrompt] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -68,7 +69,7 @@ export const PromptInput = ({ onSubmit, isLoading, onCancel }: PromptInputProps)
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Describe the code you want to generate..."
+              placeholder={placeholder || "Describe the code you want to generate..."}
               className="flex-1 min-h-[48px] max-h-[200px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-foreground placeholder:text-muted-foreground"
               disabled={isLoading}
             />

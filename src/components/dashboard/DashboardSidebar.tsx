@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Code2, LayoutDashboard, CreditCard, Settings, Palette, User, DollarSign, Wand2, LogOut } from "lucide-react";
+import { Code2, LayoutDashboard, CreditCard, Settings, Palette, User, DollarSign, Wand2, LogOut, Rocket } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   Sidebar,
@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 const mainNavItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Editor", url: "/editor", icon: Wand2 },
+  { title: "App Builder", url: "/app-builder", icon: Rocket },
 ];
 
 const settingsNavItems = [
