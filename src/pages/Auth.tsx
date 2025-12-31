@@ -30,9 +30,15 @@ const Auth = () => {
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
-  const { sendOtp, verifyOtp, user } = useAuth();
+  const { sendOtp, verifyOtp, user, isLoading: isAuthLoading } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthLoading && user) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [user, isAuthLoading, navigate]);
 
   // Countdown timer for resend
   useEffect(() => {
