@@ -30,7 +30,7 @@ const Auth = () => {
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
-  const { sendOtp, verifyOtp, user } = useAuth();
+  const { sendOtp, verifyOtp } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -76,30 +76,56 @@ const Auth = () => {
 
   const handleVerifyOtp = async () => {
     if (otp.length !== 6) {
-      toast({ title: "Invalid code", description: "Please enter the complete 6-digit code.", variant: "destructive" });
+      toast({
+        title: "Invalid code",
+        description: "Please enter the complete 6-digit code.",
+        variant: "destructive",
+      });
       return;
     }
 
     setIsLoading(true);
     const { error } = await verifyOtp(email, otp);
-    
+
     if (error) {
       setIsLoading(false);
       toast({ title: "Verification failed", description: error.message, variant: "destructive" });
       return;
     }
 
-    // Check if user has a profile with display_name set
-    const { data: profile } = await supabase
+    // Get the authenticated user (OTP verify can succeed before app state finishes updating)
+    const {
+      data: { user: currentUser },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !currentUser) {
+      setIsLoading(false);
+      toast({
+        title: "Authentication error",
+        description: "Signed in, but could not load your user. Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check profile by user_id (RLS only allows users to see their own rows)
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("display_name")
-      .eq("email", email)
+      .eq("user_id", currentUser.id)
       .maybeSingle();
 
     setIsLoading(false);
 
-    // If no display_name or it's just the email prefix, show profile setup
-    const emailPrefix = email.split("@")[0];
+    if (profileError) {
+      toast({ title: "Failed to load profile", description: profileError.message, variant: "destructive" });
+      return;
+    }
+
+    const emailPrefix = (currentUser.email ?? email).split("@")[0];
+
+    // If profile row is missing (common for older accounts) or display_name isn't set, show profile setup
     if (!profile?.display_name || profile.display_name === emailPrefix) {
       setStep("profile");
     } else {
@@ -110,20 +136,33 @@ const Auth = () => {
 
   const handleSaveName = async (data: NameFormData) => {
     setIsLoading(true);
-    
+
     // Get current user from session since user state might not be updated yet
-    const { data: { user: currentUser } } = await supabase.auth.getUser();
-    
-    if (!currentUser) {
+    const {
+      data: { user: currentUser },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !currentUser) {
       setIsLoading(false);
       toast({ title: "Error", description: "Not authenticated. Please try again.", variant: "destructive" });
       return;
     }
 
+    const trimmed = data.fullName.trim();
+
+    // Upsert so it works even if the profile row doesn't exist yet (e.g., older accounts)
     const { error } = await supabase
       .from("profiles")
-      .update({ display_name: data.fullName.trim() })
-      .eq("user_id", currentUser.id);
+      .upsert(
+        {
+          user_id: currentUser.id,
+          email: currentUser.email ?? email,
+          display_name: trimmed,
+        },
+        { onConflict: "user_id" }
+      );
+
     setIsLoading(false);
 
     if (error) {
