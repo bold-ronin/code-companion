@@ -297,6 +297,7 @@ const AppBuilder = () => {
               <SandpackPreview
                 files={files}
                 isLoading={isGenerating}
+                onFilesUpdate={applyChanges}
               />
             ) : (
               <MonacoEditor
