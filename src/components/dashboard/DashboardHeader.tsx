@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { User } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/supabase";
 
 interface Profile {
   display_name: string | null;
