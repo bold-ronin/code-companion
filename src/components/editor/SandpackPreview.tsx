@@ -1,4 +1,4 @@
-import { useMemo, useState, forwardRef, useEffect } from "react";
+import { useMemo, useState, forwardRef } from "react";
 import {
   SandpackProvider,
   SandpackPreview as Preview,
@@ -8,8 +8,9 @@ import {
 } from "@codesandbox/sandpack-react";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, Maximize2, Minimize2, Code, Eye, AlertTriangle, Terminal, Wand2, Loader2 } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useErrorFixer } from "@/hooks/useErrorFixer";
+import { ErrorPanel } from "@/components/editor/ErrorPanel";
+import { CodeDiffView } from "@/components/editor/CodeDiffView";
 
 interface SandpackPreviewProps {
   files: Record<string, string>;
@@ -150,6 +151,8 @@ const PreviewContent = forwardRef<HTMLDivElement, PreviewContentProps>(({
 }, ref) => {
   const { sandpack } = useSandpack();
   const [showConsole, setShowConsole] = useState(false);
+  const [showDiff, setShowDiff] = useState(false);
+  const [pendingFixes, setPendingFixes] = useState<Record<string, string> | null>(null);
   const { isFixing, tryFix } = useErrorFixer();
   
   const hasErrors = sandpack.error !== null;
@@ -164,9 +167,24 @@ const PreviewContent = forwardRef<HTMLDivElement, PreviewContentProps>(({
     
     const result = await tryFix(errorMessage, files);
     
-    if (result.success && result.fixedFiles && onFilesUpdate) {
-      onFilesUpdate(result.fixedFiles);
+    if (result.success && result.fixedFiles) {
+      // Show diff view instead of applying immediately
+      setPendingFixes(result.fixedFiles);
+      setShowDiff(true);
     }
+  };
+
+  const handleApplyFixes = () => {
+    if (pendingFixes && onFilesUpdate) {
+      onFilesUpdate(pendingFixes);
+    }
+    setShowDiff(false);
+    setPendingFixes(null);
+  };
+
+  const handleRejectFixes = () => {
+    setShowDiff(false);
+    setPendingFixes(null);
   };
 
   return (
@@ -184,44 +202,13 @@ const PreviewContent = forwardRef<HTMLDivElement, PreviewContentProps>(({
         isFixing={isFixing}
       />
       
-      {/* Error Banner */}
-      {hasErrors && (
-        <div className="bg-destructive/10 border-b border-destructive/20 px-4 py-3 shrink-0">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-destructive">Something went wrong</p>
-                {onFilesUpdate && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-6 text-xs border-destructive/30 text-destructive hover:bg-destructive/10"
-                    onClick={handleTryFix}
-                    disabled={isFixing}
-                  >
-                    {isFixing ? (
-                      <>
-                        <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                        Fixing...
-                      </>
-                    ) : (
-                      <>
-                        <Wand2 className="w-3 h-3 mr-1" />
-                        Try to Fix
-                      </>
-                    )}
-                  </Button>
-                )}
-              </div>
-              <ScrollArea className="max-h-32 mt-2">
-                <pre className="text-xs text-destructive/80 font-mono whitespace-pre-wrap break-all">
-                  {errorMessage}
-                </pre>
-              </ScrollArea>
-            </div>
-          </div>
-        </div>
+      {/* Error Panel with categorization */}
+      {hasErrors && onFilesUpdate && (
+        <ErrorPanel 
+          errorMessage={errorMessage}
+          onTryFix={handleTryFix}
+          isFixing={isFixing}
+        />
       )}
       
       <div className="flex-1 overflow-hidden flex flex-col">
@@ -255,6 +242,16 @@ const PreviewContent = forwardRef<HTMLDivElement, PreviewContentProps>(({
           </div>
         )}
       </div>
+
+      {/* Diff View Modal */}
+      <CodeDiffView
+        isOpen={showDiff}
+        onClose={() => setShowDiff(false)}
+        originalFiles={files}
+        fixedFiles={pendingFixes || {}}
+        onApply={handleApplyFixes}
+        onReject={handleRejectFixes}
+      />
     </div>
   );
 });

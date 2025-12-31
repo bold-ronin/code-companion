@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Helmet } from "react-helmet";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
 import { SandpackPreview } from "@/components/editor/SandpackPreview";
@@ -12,9 +12,11 @@ import { RefactoringSuggestions } from "@/components/editor/RefactoringSuggestio
 import { useAppBuilder } from "@/hooks/useAppBuilder";
 import { useVersionHistory } from "@/hooks/useVersionHistory";
 import { useRefactoring } from "@/hooks/useRefactoring";
+import { useKeyboardShortcuts, getShortcutDisplay } from "@/hooks/useKeyboardShortcuts";
 import { exportProjectAsZip } from "@/utils/exportProject";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { 
   FolderTree, 
@@ -28,7 +30,9 @@ import {
   Code,
   Eye,
   History,
-  Sparkles
+  Sparkles,
+  Undo2,
+  Redo2
 } from "lucide-react";
 
 const AppBuilder = () => {
@@ -71,6 +75,32 @@ const AppBuilder = () => {
   const [showHistory, setShowHistory] = useState(false);
   const [showRefactoring, setShowRefactoring] = useState(false);
   const [rightView, setRightView] = useState<"preview" | "code">("preview");
+
+  // Keyboard shortcuts
+  useKeyboardShortcuts({
+    onUndo: useCallback(() => {
+      if (canGoBack) {
+        handleGoBack();
+      }
+    }, [canGoBack]),
+    onRedo: useCallback(() => {
+      if (canGoForward) {
+        handleGoForward();
+      }
+    }, [canGoForward]),
+    onSave: useCallback(() => {
+      handleExport();
+    }, [files]),
+    onExport: useCallback(() => {
+      handleExport();
+    }, [files]),
+    onTogglePreview: useCallback(() => {
+      setRightView("preview");
+    }, []),
+    onToggleCode: useCallback(() => {
+      setRightView("code");
+    }, []),
+  });
 
   // Save version when files change after generation
   useEffect(() => {
@@ -187,6 +217,43 @@ const AppBuilder = () => {
                 </TabsTrigger>
               </TabsList>
             </Tabs>
+
+            {/* Undo/Redo buttons */}
+            <div className="flex items-center border-l border-border pl-2 ml-2">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={handleGoBack}
+                    disabled={!canGoBack}
+                  >
+                    <Undo2 className="w-4 h-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Undo ({getShortcutDisplay("Z")})</p>
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={handleGoForward}
+                    disabled={!canGoForward}
+                  >
+                    <Redo2 className="w-4 h-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Redo ({getShortcutDisplay("Y")})</p>
+                </TooltipContent>
+              </Tooltip>
+            </div>
 
             <span className="text-xs text-muted-foreground">
               {Object.keys(files).length} file(s)
