@@ -5,7 +5,7 @@ import { Code2, Wand2, Clock, TrendingUp } from "lucide-react";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Stats {
   savedCodeCount: number;
