@@ -45,17 +45,31 @@ const Account = () => {
     if (!user) return;
 
     setIsSaving(true);
+    const trimmed = displayName.trim();
+
+    // Upsert so existing accounts without a profile row can create one
     const { error } = await supabase
       .from("profiles")
-      .update({ display_name: displayName.trim() })
-      .eq("user_id", user.id);
+      .upsert(
+        {
+          user_id: user.id,
+          email: user.email ?? profile?.email ?? null,
+          display_name: trimmed,
+        },
+        { onConflict: "user_id" }
+      );
+
     setIsSaving(false);
 
     if (error) {
       toast({ title: "Failed to save", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Profile updated!" });
-      setProfile((prev) => prev ? { ...prev, display_name: displayName.trim() } : null);
+      setProfile((prev) => ({
+        display_name: trimmed,
+        email: prev?.email ?? user.email ?? null,
+        avatar_url: prev?.avatar_url ?? null,
+      }));
     }
   };
 
