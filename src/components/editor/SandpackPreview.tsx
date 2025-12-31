@@ -1,4 +1,4 @@
-import { useMemo, useState, forwardRef } from "react";
+import { useMemo, useState, forwardRef, useEffect } from "react";
 import {
   SandpackProvider,
   SandpackPreview as Preview,
@@ -7,13 +7,15 @@ import {
   SandpackConsole,
 } from "@codesandbox/sandpack-react";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Maximize2, Minimize2, Code, Eye, AlertTriangle, Terminal } from "lucide-react";
+import { RefreshCw, Maximize2, Minimize2, Code, Eye, AlertTriangle, Terminal, Wand2, Loader2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useErrorFixer } from "@/hooks/useErrorFixer";
 
 interface SandpackPreviewProps {
   files: Record<string, string>;
   isLoading: boolean;
   showEditor?: boolean;
+  onFilesUpdate?: (files: Record<string, string>) => void;
 }
 
 interface PreviewControlsProps {
@@ -25,6 +27,8 @@ interface PreviewControlsProps {
   showConsole: boolean;
   onToggleConsole: () => void;
   hasErrors: boolean;
+  onTryFix?: () => void;
+  isFixing?: boolean;
 }
 
 const PreviewControls = forwardRef<HTMLDivElement, PreviewControlsProps>(({ 
@@ -35,8 +39,11 @@ const PreviewControls = forwardRef<HTMLDivElement, PreviewControlsProps>(({
   onToggleCode,
   showConsole,
   onToggleConsole,
-  hasErrors
+  hasErrors,
+  onTryFix,
+  isFixing
 }, ref) => {
+
   const { sandpack } = useSandpack();
 
   return (
@@ -59,6 +66,27 @@ const PreviewControls = forwardRef<HTMLDivElement, PreviewControlsProps>(({
         )}
       </div>
       <div className="flex items-center gap-1">
+        {hasErrors && onTryFix && (
+          <Button
+            variant="default"
+            size="sm"
+            className="h-7 text-xs gap-1.5 bg-primary hover:bg-primary/90"
+            onClick={onTryFix}
+            disabled={isFixing}
+          >
+            {isFixing ? (
+              <>
+                <Loader2 className="w-3 h-3 animate-spin" />
+                Fixing...
+              </>
+            ) : (
+              <>
+                <Wand2 className="w-3 h-3" />
+                Try to Fix
+              </>
+            )}
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon"
@@ -108,22 +136,37 @@ interface PreviewContentProps {
   onToggleFullscreen: () => void;
   showCode: boolean;
   onToggleCode: () => void;
+  files: Record<string, string>;
+  onFilesUpdate?: (files: Record<string, string>) => void;
 }
 
 const PreviewContent = forwardRef<HTMLDivElement, PreviewContentProps>(({ 
   isFullscreen, 
   onToggleFullscreen,
   showCode,
-  onToggleCode 
+  onToggleCode,
+  files,
+  onFilesUpdate
 }, ref) => {
   const { sandpack } = useSandpack();
   const [showConsole, setShowConsole] = useState(false);
+  const { isFixing, tryFix } = useErrorFixer();
   
   const hasErrors = sandpack.error !== null;
   const errorMessage = sandpack.error?.message || "";
 
   const handleRefresh = () => {
     sandpack.runSandpack();
+  };
+
+  const handleTryFix = async () => {
+    if (!errorMessage) return;
+    
+    const result = await tryFix(errorMessage, files);
+    
+    if (result.success && result.fixedFiles && onFilesUpdate) {
+      onFilesUpdate(result.fixedFiles);
+    }
   };
 
   return (
@@ -137,6 +180,8 @@ const PreviewContent = forwardRef<HTMLDivElement, PreviewContentProps>(({
         showConsole={showConsole}
         onToggleConsole={() => setShowConsole(!showConsole)}
         hasErrors={hasErrors}
+        onTryFix={handleTryFix}
+        isFixing={isFixing}
       />
       
       {/* Error Banner */}
@@ -145,7 +190,30 @@ const PreviewContent = forwardRef<HTMLDivElement, PreviewContentProps>(({
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-destructive">Something went wrong</p>
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium text-destructive">Something went wrong</p>
+                {onFilesUpdate && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-6 text-xs border-destructive/30 text-destructive hover:bg-destructive/10"
+                    onClick={handleTryFix}
+                    disabled={isFixing}
+                  >
+                    {isFixing ? (
+                      <>
+                        <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                        Fixing...
+                      </>
+                    ) : (
+                      <>
+                        <Wand2 className="w-3 h-3 mr-1" />
+                        Try to Fix
+                      </>
+                    )}
+                  </Button>
+                )}
+              </div>
               <ScrollArea className="max-h-32 mt-2">
                 <pre className="text-xs text-destructive/80 font-mono whitespace-pre-wrap break-all">
                   {errorMessage}
@@ -193,11 +261,17 @@ const PreviewContent = forwardRef<HTMLDivElement, PreviewContentProps>(({
 
 PreviewContent.displayName = "PreviewContent";
 
-export const SandpackPreview = ({ files, isLoading }: SandpackPreviewProps) => {
+export const SandpackPreview = ({ files, isLoading, onFilesUpdate }: SandpackPreviewProps) => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showCode, setShowCode] = useState(false);
 
   const hasFiles = useMemo(() => Object.keys(files).length > 0, [files]);
+
+  const handleFilesUpdate = (fixedFiles: Record<string, string>) => {
+    if (onFilesUpdate) {
+      onFilesUpdate({ ...files, ...fixedFiles });
+    }
+  };
 
   if (!hasFiles && !isLoading) {
     return (
@@ -279,6 +353,8 @@ export const SandpackPreview = ({ files, isLoading }: SandpackPreviewProps) => {
         onToggleFullscreen={() => setIsFullscreen(!isFullscreen)}
         showCode={showCode}
         onToggleCode={() => setShowCode(!showCode)}
+        files={files}
+        onFilesUpdate={handleFilesUpdate}
       />
     </SandpackProvider>
   );
