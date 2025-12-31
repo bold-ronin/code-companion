@@ -62,9 +62,9 @@ const Editor = () => {
         <meta name="description" content="Generate production-ready code instantly with NovaAI. Describe what you need and let AI write the code for you." />
       </Helmet>
 
-      <div className="h-full flex flex-col">
-        {/* Editor toolbar */}
-        <div className="h-12 border-b border-border px-4 flex items-center justify-between shrink-0 bg-card/30">
+      <div className="h-full flex flex-col overflow-hidden">
+        {/* Editor toolbar - sticky */}
+        <div className="h-12 border-b border-border px-4 flex items-center justify-between shrink-0 bg-card/80 backdrop-blur-sm sticky top-0 z-10">
           <div className="flex items-center gap-4">
             <h1 className="font-semibold gradient-text">NovaAI Editor</h1>
             
