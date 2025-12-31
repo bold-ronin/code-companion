@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Editor from "@monaco-editor/react";
 import { Button } from "@/components/ui/button";
 import { Copy, Check, Download, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -25,7 +26,20 @@ export const CodeOutput = ({ code, isLoading, onClear }: CodeOutputProps) => {
   // Detect language from markdown
   const detectLanguage = (text: string) => {
     const langMatch = text.match(/```(\w+)/);
-    return langMatch ? langMatch[1] : "typescript";
+    if (langMatch) {
+      const lang = langMatch[1].toLowerCase();
+      // Map common aliases to Monaco language IDs
+      const langMap: Record<string, string> = {
+        ts: "typescript",
+        tsx: "typescript",
+        js: "javascript",
+        jsx: "javascript",
+        py: "python",
+        md: "markdown",
+      };
+      return langMap[lang] || lang;
+    }
+    return "typescript";
   };
 
   const cleanCode = extractCode(code);
@@ -118,14 +132,28 @@ export const CodeOutput = ({ code, isLoading, onClear }: CodeOutputProps) => {
         </div>
       </div>
 
-      {/* Code content */}
-      <div className="flex-1 overflow-auto p-4">
-        <pre className="font-mono text-sm leading-relaxed">
-          <code className="text-foreground whitespace-pre-wrap break-words">
-            {cleanCode}
-            {isLoading && <span className="animate-blink text-primary">▋</span>}
-          </code>
-        </pre>
+      {/* Monaco Editor */}
+      <div className="flex-1 overflow-hidden">
+        <Editor
+          height="100%"
+          language={language}
+          value={cleanCode + (isLoading ? "▋" : "")}
+          theme="vs-dark"
+          options={{
+            readOnly: true,
+            minimap: { enabled: false },
+            fontSize: 13,
+            lineNumbers: "on",
+            scrollBeyondLastLine: false,
+            wordWrap: "on",
+            automaticLayout: true,
+            padding: { top: 16, bottom: 16 },
+            renderLineHighlight: "none",
+            folding: true,
+            lineDecorationsWidth: 0,
+            lineNumbersMinChars: 3,
+          }}
+        />
       </div>
     </div>
   );
