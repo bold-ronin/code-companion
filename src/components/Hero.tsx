@@ -1,9 +1,12 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Sparkles, Zap } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { CodePreview } from "./CodePreview";
+import { useAuth } from "@/contexts/AuthContext";
 
 export const Hero = () => {
+  const { user } = useAuth();
+
   return (
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-20">
       {/* Background effects */}
@@ -45,9 +48,9 @@ export const Hero = () => {
 
             {/* CTAs */}
             <div className="flex flex-wrap gap-4 opacity-0 animate-fade-in" style={{ animationDelay: '0.3s' }}>
-              <Link to="/editor">
+              <Link to={user ? "/dashboard" : "/editor"}>
                 <Button variant="hero" size="xl">
-                  Start Building Free
+                  {user ? "Go to Dashboard" : "Start Building Free"}
                   <ArrowRight className="w-5 h-5" />
                 </Button>
               </Link>
