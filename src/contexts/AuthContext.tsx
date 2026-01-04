@@ -83,10 +83,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const sendOtp = async (email: string) => {
     try {
+      // Ensure magic links always bring the user back to THIS app (preview or deployed).
+      const emailRedirectTo = `${window.location.origin}/auth`;
+
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: {
           shouldCreateUser: true,
+          emailRedirectTo,
         },
       });
 
