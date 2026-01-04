@@ -45,19 +45,21 @@ export const PromptInput = ({ onSubmit, isLoading, onCancel, placeholder }: Prom
 
   return (
     <div className="space-y-4">
-      {/* Suggestions */}
+      {/* Suggestions - horizontal swipable */}
       {!prompt && (
-        <div className="flex flex-wrap gap-2">
-          {promptSuggestions.map((suggestion, i) => (
-            <button
-              key={i}
-              onClick={() => setPrompt(suggestion)}
-              className="px-3 py-1.5 text-xs rounded-full glass-card text-muted-foreground hover:text-foreground hover:border-primary/50 transition-all"
-            >
-              <Sparkles className="w-3 h-3 inline mr-1" />
-              {suggestion.slice(0, 40)}...
-            </button>
-          ))}
+        <div className="overflow-x-auto scrollbar-hide -mx-2 px-2">
+          <div className="flex gap-2 w-max pb-1">
+            {promptSuggestions.map((suggestion, i) => (
+              <button
+                key={i}
+                onClick={() => setPrompt(suggestion)}
+                className="px-3 py-1.5 text-xs rounded-full glass-card text-muted-foreground hover:text-foreground hover:border-primary/50 transition-all whitespace-nowrap shrink-0"
+              >
+                <Sparkles className="w-3 h-3 inline mr-1" />
+                {suggestion.slice(0, 40)}...
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
