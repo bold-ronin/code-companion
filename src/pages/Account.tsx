@@ -44,11 +44,20 @@ const Account = () => {
   const handleSave = async () => {
     if (!user) return;
 
-    setIsSaving(true);
     const trimmed = displayName.trim();
+    if (trimmed.length === 0) {
+      toast({
+        title: "Display name required",
+        description: "Please enter a display name before saving.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSaving(true);
 
     // Upsert so existing accounts without a profile row can create one
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("profiles")
       .upsert(
         {
@@ -57,20 +66,30 @@ const Account = () => {
           display_name: trimmed,
         },
         { onConflict: "user_id" }
-      );
+      )
+      .select("display_name, email, avatar_url")
+      .maybeSingle();
 
     setIsSaving(false);
 
     if (error) {
       toast({ title: "Failed to save", description: error.message, variant: "destructive" });
+      return;
+    }
+
+    // Reflect what was actually stored
+    if (data) {
+      setProfile(data);
+      setDisplayName(data.display_name || "");
     } else {
-      toast({ title: "Profile updated!" });
       setProfile((prev) => ({
         display_name: trimmed,
         email: prev?.email ?? user.email ?? null,
         avatar_url: prev?.avatar_url ?? null,
       }));
     }
+
+    toast({ title: "Profile updated!" });
   };
 
   return (

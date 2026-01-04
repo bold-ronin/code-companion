@@ -19,20 +19,63 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        setIsLoading(false);
+    const ensureProfile = async (session: Session | null) => {
+      const authedUser = session?.user;
+      if (!authedUser) return;
+
+      try {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("display_name")
+          .eq("user_id", authedUser.id)
+          .maybeSingle();
+
+        if (error) return;
+
+        const defaultName = authedUser.email?.split("@")[0] ?? null;
+
+        // Create a profile row if missing (so the name is actually stored in the DB)
+        if (!data) {
+          await supabase.from("profiles").insert({
+            user_id: authedUser.id,
+            email: authedUser.email ?? null,
+            display_name: defaultName,
+          });
+          return;
+        }
+
+        // If a profile exists but the display name is empty, fill a sane default
+        if (!data.display_name || data.display_name.trim().length === 0) {
+          await supabase
+            .from("profiles")
+            .update({
+              email: authedUser.email ?? null,
+              display_name: defaultName,
+            })
+            .eq("user_id", authedUser.id);
+        }
+      } catch {
+        // best-effort only
       }
-    );
+    };
+
+    const handleSession = (nextSession: Session | null) => {
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
+      setIsLoading(false);
+      void ensureProfile(nextSession);
+    };
+
+    // Set up auth state listener FIRST
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      handleSession(nextSession);
+    });
 
     // THEN check for existing session
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setIsLoading(false);
+      handleSession(session);
     });
 
     return () => subscription.unsubscribe();
